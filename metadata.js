@@ -1,4 +1,4 @@
-import {MODELS,uid} from './core.js';
+import {MODELS,uid} from './core.js?v=1.3.0';
 const utf8=new TextDecoder('utf-8'),latin=new TextDecoder('latin1'),LIMIT=4*1024*1024;
 const parseJSON=value=>{try{return typeof value==='string'?JSON.parse(value):value;}catch{return null;}};
 async function decompress(bytes,format){

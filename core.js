@@ -1,3 +1,5 @@
+import {filenameLabel} from './naming.js?v=1.3.0';
+
 export const MODELS = [
   ['nai-diffusion-5-full', 'NovelAI Diffusion V5 Full'],
   ['nai-diffusion-5-curated', 'NovelAI Diffusion V5 Curated'],
@@ -34,7 +36,7 @@ export function defaults() {
     api: {provider:'novelai', profiles:{novelai:{base:'https://image.novelai.net',token:''},shared:{base:SHARED_BASE,token:'',username:'',loginSession:false}}},
     styles:[{id:'style-default',name:'새 그림체',prompt:'',uc:'',steps:28,guidance:5}],
     characters:[{id:'char-default',name:'새 캐릭터',prompt:'',uc:''}],
-    expressions: expressions.map(([name,prompt,group],i)=>({id:`exp-${i}`,name,prompt,uc:'',group})),
+    expressions: expressions.map(([name,prompt,group],i)=>({id:`exp-${i}`,name,prompt,uc:'',group,filenameLabel:filenameLabel({name})})),
     selectedStyle:'style-default',selectedCharacter:'char-default',selectedCharacters:['char-default'],assignments:{},multi:{scene:'',useCoords:false},selectedExpressions:['exp-0','exp-1','exp-3','exp-4','exp-6','exp-8'],
     generation:{format:'png',model:'nai-diffusion-4-5-full',customModel:'',width:832,height:1216,interval:10,copies:1,seed:'',sampler:'k_euler_ancestral',schedule:'karras'},
     reference:{enabled:false,items:[]},vibe:{enabled:false,items:[]},img2img:{enabled:false,image:null,strength:0.7,noise:0,fit:'contain'},
@@ -52,6 +54,7 @@ export function migrateSettings(raw) {
     if(s.api?.profiles?.shared)Object.assign(s.api.profiles.shared,{token:'',username:'',loginSession:false});
   }
   if(s.generation)s.generation.format??='png';
+  if(Array.isArray(s.expressions))for(const expression of s.expressions)expression.filenameLabel??=filenameLabel(expression);
   s.schema=2;s.theme=['dark','beige','pink'].includes(s.theme)?s.theme:'dark';
   s.selectedCharacters??=[s.selectedCharacter];s.assignments??={};s.multi??={scene:'',useCoords:false};
   if(s.api?.profiles?.shared)s.api.profiles.shared.base=SHARED_BASE;
@@ -61,7 +64,7 @@ export const activeCharacters=s=>(s.selectedCharacters||[s.selectedCharacter]).m
 export const assignmentFor=(s,id)=>s.assignments?.[id]||{mode:'follow',expressionId:'',prompt:'',uc:'',x:0.5,y:0.5};
 export const batchExpressions=s=>{
   const chars=activeCharacters(s);
-  return chars.length>1&&chars.every(c=>assignmentFor(s,c.id).mode!=='follow')?[{id:'fixed-composition',name:'캐릭터별 고정 조합',prompt:'',uc:''}]:s.selectedExpressions.map(id=>s.expressions.find(e=>e.id===id)).filter(Boolean);
+  return chars.length>1&&chars.every(c=>assignmentFor(s,c.id).mode!=='follow')?[{id:'fixed-composition',name:'캐릭터별 고정 조합',filenameLabel:'composition',prompt:'',uc:''}]:s.selectedExpressions.map(id=>s.expressions.find(e=>e.id===id)).filter(Boolean);
 };
 export const modelOf = s => s.generation.model==='custom' ? s.generation.customModel.trim() : s.generation.model;
 export const modern = model => /diffusion-[45]/.test(model);
@@ -148,6 +151,7 @@ export function parseBackup(raw) {
     const ids=new Set();
     for(const x of s[key]) {if(!x||typeof x.id!=='string'||ids.has(x.id)||!['name','prompt','uc'].every(k=>typeof x[k]==='string')||!x.name.trim()) throw Error('백업 프리셋 형식이 올바르지 않습니다.');ids.add(x.id);}
   }
+  if(s.expressions.some(e=>typeof e.filenameLabel!=='string'||e.filenameLabel.length>80))throw Error('백업의 표정 파일명은 80자 이하의 문자열이어야 합니다.');
   if(!s.api?.profiles?.novelai||!s.api?.profiles?.shared||!s.generation||!s.reference||!s.vibe||!s.img2img||!Array.isArray(s.selectedExpressions)) throw Error('백업 설정이 누락되었습니다.');
   for(const p of Object.values(s.api.profiles)) if(typeof p.token!=='string'||typeof p.base!=='string') throw Error('백업 API 설정이 올바르지 않습니다.');
   for(const k of ['reference','vibe']) {

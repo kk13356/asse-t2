@@ -1,4 +1,4 @@
-import {modelOf,modern,buildRequest} from './core.js?v=1.2.4';
+import {modelOf,modern,buildRequest} from './core.js?v=1.3.0';
 import {db} from './db.js';
 export const base64 = bytes => {let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s);};
 export function from64(s) {const raw=atob(s.replace(/^data:[^,]+,/,'')),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;}
@@ -28,6 +28,26 @@ export async function connect(s) {
   if(s.api.provider==='novelai') {
     await request(p,'/user/subscription',null,null,'GET');
   } else await request(p,'/account',null,null,'GET');
+}
+export async function loadCostAccount(s) {
+  const p=s.api.profiles[s.api.provider];
+  const response=await request(p,s.api.provider==='shared'?'/account':'/user/subscription',null,AbortSignal.timeout(15000),'GET');
+  return response.json();
+}
+
+export async function vibeCacheKey(s,v) {
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${s.api.profiles[s.api.provider].base}|${modelOf(s)}|${v.information}|${v.data}`));
+  return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+// Read cached encodings only. Estimating must never invoke the paid encode API.
+export async function pendingVibeEncodes(s) {
+  if(!s.vibe.enabled||!modern(modelOf(s)))return 0;
+  if(s.api.provider==='shared')return null; // Server cache cannot be inferred locally.
+  const keys=new Set(await Promise.all(s.vibe.items.map(v=>vibeCacheKey(s,v))));
+  let missing=0;
+  for(const key of keys)if(!await db('cache','get',key))missing++;
+  return missing;
 }
 export async function login(profile,username,password) {
   const res=await request({...profile,token:''},'/auth/login',{username,password});
@@ -63,8 +83,7 @@ export async function prepare(s,signal,onStatus=()=>{}) {
     for(let i=0;i<s.vibe.items.length;i++) {
       signal?.throwIfAborted();const v=s.vibe.items[i];
       if(!modern(m)){prepared.vibes.push(v.data);continue;}
-      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${profile.base}|${m}|${v.information}|${v.data}`));
-      const key=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+      const key=await vibeCacheKey(s,v);
       let cached=await db('cache','get',key);
       if(!cached) {
         onStatus(`Vibe ${i+1}/${s.vibe.items.length} 인코딩 중…`);

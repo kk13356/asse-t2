@@ -57,3 +57,11 @@
 :root:not([data-theme="dark"]) .help,:root:not([data-theme="dark"]) .field small,:root:not([data-theme="dark"]) .image-detail{color:var(--muted)}
 
 body.dragging-image[data-drop-kind=backup]:after{content:'백업 JSON 파일을 놓아 불러오기'}
+
+.anlas-cost{grid-column:1/-1;margin:16px 0;padding:15px;border:1px solid var(--border);border-radius:9px;background:var(--input)}
+.anlas-cost h3{font-size:14px;margin:0 0 10px}.cost-rows{display:grid;gap:8px;font-size:12px}
+.cost-rows>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.cost-rows strong{text-align:right;white-space:nowrap}
+.anlas-cost> .cost-rows>div:last-child strong{color:var(--accent);font-size:16px}.anlas-cost details{margin-top:12px;font-size:12px}
+.anlas-cost summary{cursor:pointer;color:var(--muted);margin-bottom:10px}.anlas-cost .help{font-size:11px;line-height:1.6;margin:10px 0}
+.anlas-cost .text-button{font-size:11px}.result-filename{overflow-wrap:anywhere;word-break:break-word}
+.result-caption>div{min-width:0}.result-caption .result-filename{color:var(--text);margin:4px 0}
