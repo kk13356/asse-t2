@@ -1,6 +1,6 @@
-import {estimateAnlas} from './cost.js?v=1.3.0';
-import {loadCostAccount,pendingVibeEncodes} from './api.js?v=1.3.0';
-import {modelOf} from './core.js?v=1.3.0';
+import {estimateAnlas} from './cost.js?v=1.4.0';
+import {loadCostAccount,pendingVibeEncodes} from './api.js?v=1.4.0';
+import {modelOf} from './core.js?v=1.4.0';
 
 const amount=value=>value.min===value.max?String(value.min):`${value.min}–${value.max}`;
 export function costMarkup(estimate,{loading=false,failed=false,connected=false}={}) {

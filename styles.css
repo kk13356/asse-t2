@@ -65,3 +65,12 @@ body.dragging-image[data-drop-kind=backup]:after{content:'백업 JSON 파일을 
 .anlas-cost summary{cursor:pointer;color:var(--muted);margin-bottom:10px}.anlas-cost .help{font-size:11px;line-height:1.6;margin:10px 0}
 .anlas-cost .text-button{font-size:11px}.result-filename{overflow-wrap:anywhere;word-break:break-word}
 .result-caption>div{min-width:0}.result-caption .result-filename{color:var(--text);margin:4px 0}
+
+.upload-preview button svg{color:#ff5252;stroke-width:2.6}
+.preset-tools{display:flex;gap:10px;margin:0 0 14px}.preset-tools input{flex:1;min-width:0}.preset-tools select{width:110px;flex-shrink:0}
+.character-pick strong small{font-size:10px;color:var(--muted);font-weight:400}.character-reference-link{margin:0 0 16px}
+.reference-item-toggle{margin:10px 0}.reference-paused .upload-preview img{opacity:.4}.reference-paused .file-name{color:var(--muted)}
+.character-reference-editor{border-top:1px solid var(--border);margin:18px 0;padding-top:16px}.character-reference-editor h3{font-size:14px}.character-reference-editor .help{margin:10px 0}
+.manager-toolbar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:14px 0;font-size:12px}.manager-toolbar span{margin-left:auto;color:var(--muted)}
+#character-manager-list{max-height:50vh;overflow:auto}.manager-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--border);padding:13px 5px}.manager-row label{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}.manager-row small{display:block;font-size:11px;color:var(--muted);margin-top:5px}
+.metadata-choices{display:grid;gap:12px;margin:20px 0}.expression-tools{flex-wrap:wrap}.expression-tools .search-wrap{min-width:160px}.expression-tools>select{width:110px}.group-choice{margin-bottom:8px}

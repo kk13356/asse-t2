@@ -1,4 +1,4 @@
-import {MODELS,uid} from './core.js?v=1.3.0';
+import {uid,referenceEntries} from './core.js?v=1.4.0';
 const utf8=new TextDecoder('utf-8'),latin=new TextDecoder('latin1'),LIMIT=4*1024*1024;
 const parseJSON=value=>{try{return typeof value==='string'?JSON.parse(value):value;}catch{return null;}};
 async function decompress(bytes,format){
@@ -88,21 +88,24 @@ export async function readMetadata(file){
   if(!parsed)throw Error('저장된 프롬프트 메타데이터가 없습니다. NovelAI에서 다운로드한 원본 PNG를 사용해 주세요. 스크린샷이나 재저장한 이미지에는 정보가 없을 수 있습니다.');
   return parsed;
 }
-export function applyMetadata(current,data,fileName){
-  const s=structuredClone(current),name=fileName.replace(/\.[^.]+$/,'').slice(0,50),st={id:uid(),name:`${name} · 메타데이터`,prompt:data.prompt,uc:data.uc,steps:28,guidance:5};
-  const p=data.settings;
-  if(Number.isInteger(p.steps)&&p.steps>=1&&p.steps<=50)st.steps=p.steps;
-  if(p.guidance>=0&&p.guidance<=10)st.guidance=p.guidance;
-  s.styles.push(st);s.selectedStyle=st.id;
-  const chars=(data.characters.length?data.characters:[{prompt:'',uc:'',x:0.5,y:0.5}]).map((c,i)=>({id:uid(),name:`${name} · 캐릭터 ${i+1}`,prompt:c.prompt,uc:c.uc}));
-  s.characters.push(...chars);s.selectedCharacters=chars.map(c=>c.id);s.selectedCharacter=chars[0].id;s.multi={scene:'',useCoords:data.useCoords};
-  chars.forEach((c,i)=>{const source=data.characters[i];s.assignments[c.id]={mode:'none',expressionId:'',prompt:'',uc:'',x:source?.x??0.5,y:source?.y??0.5};});
-  let original=s.expressions.find(e=>e.id==='metadata-original');if(!original){original={id:'metadata-original',name:'원본 유지',prompt:'',uc:'',group:'메타데이터'};s.expressions.push(original);}s.selectedExpressions=[original.id];
-  if([p.width,p.height].every(n=>Number.isInteger(n)&&n>=64&&n<=2048&&n%64===0)&&p.width*p.height<=3145728){s.generation.width=p.width;s.generation.height=p.height;}
-  if(Number.isInteger(p.seed)&&p.seed>=0&&p.seed<=4294967295)s.generation.seed=String(p.seed);
-  if(p.sampler)s.generation.sampler=p.sampler;if(p.schedule)s.generation.schedule=p.schedule;
-  if(data.model){if(MODELS.some(([id])=>id===data.model))s.generation.model=data.model;else{s.generation.model='custom';s.generation.customModel=data.model;}}
-  // Importing prompts must not silently reuse unrelated input images from a prior scene.
-  s.reference.enabled=false;s.vibe.enabled=false;s.img2img.enabled=false;
+export function applyMetadata(current,data,fileName,selection={prompt:true,uc:true,characters:true}) {
+  if(!selection.prompt&&!selection.uc&&!selection.characters)throw Error('불러올 항목을 하나 이상 선택해 주세요.');
+  const s=structuredClone(current),name=fileName.replace(/\.[^.]+$/,'').slice(0,50);
+  if(selection.prompt||selection.uc){
+    const existing=s.styles.find(st=>st.id===s.selectedStyle);
+    const st={...existing,id:uid(),name:name+' · 메타데이터'};
+    if(selection.prompt)st.prompt=data.prompt;
+    if(selection.uc)st.uc=data.uc;
+    s.styles.push(st);s.selectedStyle=st.id;
+  }
+  if(selection.characters&&data.characters.length){
+    const chars=data.characters.map((c,i)=>({id:uid(),name:name+' · 캐릭터 '+(i+1),prompt:c.prompt,uc:c.uc,references:[]}));
+    s.characters.push(...chars);s.selectedCharacters=chars.map(c=>c.id);s.selectedCharacter=chars[0].id;
+    s.multi={...s.multi,useCoords:data.useCoords};
+    chars.forEach((c,i)=>{const source=data.characters[i];s.assignments[c.id]={mode:'follow',expressionId:'',prompt:'',uc:'',x:source.x??0.5,y:source.y??0.5};});
+    if(!referenceEntries(s).length)s.reference.enabled=false;
+  }
+  // Only the three selected content categories are imported. Generation settings,
+  // Seed, input images and expression selection remain under the user's control.
   return s;
 }

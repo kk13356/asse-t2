@@ -1,4 +1,4 @@
-import {modelOf,modern,buildRequest} from './core.js?v=1.3.0';
+import {modelOf,modern,buildRequest,activeReferences} from './core.js?v=1.4.0';
 import {db} from './db.js';
 export const base64 = bytes => {let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s);};
 export function from64(s) {const raw=atob(s.replace(/^data:[^,]+,/,'')),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;}
@@ -60,7 +60,7 @@ export async function readImage(file) {
   if(file.size>20*1024*1024) throw Error('이미지는 한 장당 20MB 이하로 선택해 주세요.');
   const bitmap=await createImageBitmap(file);const width=bitmap.width,height=bitmap.height;bitmap.close();
   if(width*height>40000000) throw Error('4천만 픽셀 이하 이미지를 사용해 주세요.');
-  return {id:crypto.randomUUID(),name:file.name,mime:file.type,data:base64(new Uint8Array(await file.arrayBuffer())),width,height,strength:0.6,information:1,fidelity:0,type:'character_and_style'};
+  return {id:crypto.randomUUID(),name:file.name,mime:file.type,data:base64(new Uint8Array(await file.arrayBuffer())),width,height,strength:0.6,information:1,fidelity:0,type:'character_and_style',enabled:true};
 }
 export async function fitImage(image,width,height,fit='contain',black=true) {
   const bitmap=await createImageBitmap(new Blob([from64(image.data)],{type:image.mime}));
@@ -76,7 +76,7 @@ export async function prepare(s,signal,onStatus=()=>{}) {
   if(s.api.provider==='shared') return prepared;
   if(s.reference.enabled) {
     prepared.references=[];
-    for(const r of s.reference.items) {signal?.throwIfAborted();const ratio=r.width/r.height;const size=ratio>1.2?[1536,1024]:ratio<0.83?[1024,1536]:[1472,1472];prepared.references.push(await fitImage(r,...size));}
+    for(const r of activeReferences(s)) {signal?.throwIfAborted();const ratio=r.width/r.height;const size=ratio>1.2?[1536,1024]:ratio<0.83?[1024,1536]:[1472,1472];prepared.references.push(await fitImage(r,...size));}
   }
   if(s.vibe.enabled) {
     prepared.vibes=[];

@@ -1,4 +1,4 @@
-import {MODELS,modelOf,isV5,modern,batchExpressions} from './core.js?v=1.3.0';
+import {MODELS,modelOf,isV5,modern,batchExpressions,activeReferences,referenceEntries} from './core.js?v=1.4.0';
 
 // Public NovelAI web-client pricing, checked 2026-12-08. This app sends n_samples=1,
 // SMEA=false and cfg_rescale=0. A batch is a sequence of separate requests.
@@ -24,8 +24,8 @@ export function estimateAnlas(s,{account=null,pendingEncodes=null}={}) {
   if(!MODELS.some(([id])=>id===model)||model==='nai-diffusion-2')return unknown('이 모델은 예상 비용 계산을 지원하지 않습니다.');
   if(!st||![g.width,g.height].every(n=>Number.isInteger(n)&&n>=64&&n<=2048&&n%64===0)||g.width*g.height>3145728||!Number.isInteger(st.steps)||st.steps<1||st.steps>50||!Number.isInteger(g.copies)||g.copies<1||g.copies>100)return unknown('크기, Steps, 생성 수를 올바르게 입력해 주세요.');
   if(s.img2img.enabled&&(!s.img2img.image||!Number.isFinite(s.img2img.strength)||s.img2img.strength<0||s.img2img.strength>1))return unknown('img2img 이미지와 강도를 확인해 주세요.');
-  const refs=s.reference.enabled?s.reference.items.length:0,vibes=s.vibe.enabled?s.vibe.items.length:0;
-  if(s.reference.enabled&&!refs||s.vibe.enabled&&!vibes||s.reference.enabled&&s.vibe.enabled)return unknown('사용할 Reference 또는 Vibe 이미지를 확인해 주세요.');
+  const refs=activeReferences(s).length,vibes=s.vibe.enabled?s.vibe.items.length:0;
+  if(s.reference.enabled&&!referenceEntries(s).length||s.vibe.enabled&&!vibes||refs&&s.vibe.enabled)return unknown('사용할 Reference 또는 Vibe 이미지를 확인해 주세요.');
   if(refs&&!isV5(model)&&!model.includes('4-5'))return unknown('이 모델은 Precise Reference를 지원하지 않습니다.');
   if(vibes&&isV5(model))return unknown('V5 Vibe Transfer의 비용과 지원 여부를 확인할 수 없습니다.');
   const area=g.width*g.height;

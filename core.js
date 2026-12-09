@@ -1,4 +1,4 @@
-import {filenameLabel} from './naming.js?v=1.3.0';
+import {filenameLabel} from './naming.js?v=1.4.0';
 
 export const MODELS = [
   ['nai-diffusion-5-full', 'NovelAI Diffusion V5 Full'],
@@ -32,10 +32,10 @@ const expressions = [
 ];
 export function defaults() {
   return {
-    schema: 2,theme:'dark',
+    schema: 2,theme:'dark',ui:{characterSort:'created',expressionSort:'created'},
     api: {provider:'novelai', profiles:{novelai:{base:'https://image.novelai.net',token:''},shared:{base:SHARED_BASE,token:'',username:'',loginSession:false}}},
     styles:[{id:'style-default',name:'새 그림체',prompt:'',uc:'',steps:28,guidance:5}],
-    characters:[{id:'char-default',name:'새 캐릭터',prompt:'',uc:''}],
+    characters:[{id:'char-default',name:'새 캐릭터',prompt:'',uc:'',references:[]}],
     expressions: expressions.map(([name,prompt,group],i)=>({id:`exp-${i}`,name,prompt,uc:'',group,filenameLabel:filenameLabel({name})})),
     selectedStyle:'style-default',selectedCharacter:'char-default',selectedCharacters:['char-default'],assignments:{},multi:{scene:'',useCoords:false},selectedExpressions:['exp-0','exp-1','exp-3','exp-4','exp-6','exp-8'],
     generation:{format:'png',model:'nai-diffusion-4-5-full',customModel:'',width:832,height:1216,interval:10,copies:1,seed:'',sampler:'k_euler_ancestral',schedule:'karras'},
@@ -55,12 +55,30 @@ export function migrateSettings(raw) {
   }
   if(s.generation)s.generation.format??='png';
   if(Array.isArray(s.expressions))for(const expression of s.expressions)expression.filenameLabel??=filenameLabel(expression);
+  if(Array.isArray(s.characters))for(const c of s.characters)c.references??=[];
+  s.ui={characterSort:'created',expressionSort:'created',...s.ui};
+  // Remove only the untouched synthetic preset from older metadata imports.
+  if(s.expressions?.length>1&&s.expressions.some(e=>e.id==='metadata-original'&&e.name==='원본 유지'&&!e.prompt&&!e.uc&&e.group==='메타데이터')){
+    s.expressions=s.expressions.filter(e=>e.id!=='metadata-original');
+    s.selectedExpressions=s.selectedExpressions?.filter(id=>id!=='metadata-original');
+    for(const a of Object.values(s.assignments||{}))if(a.expressionId==='metadata-original'){a.expressionId='';a.mode='none';}
+  }
   s.schema=2;s.theme=['dark','beige','pink'].includes(s.theme)?s.theme:'dark';
   s.selectedCharacters??=[s.selectedCharacter];s.assignments??={};s.multi??={scene:'',useCoords:false};
   if(s.api?.profiles?.shared)s.api.profiles.shared.base=SHARED_BASE;
   return s;
 }
 export const activeCharacters=s=>(s.selectedCharacters||[s.selectedCharacter]).map(id=>s.characters.find(c=>c.id===id)).filter(Boolean);
+export function referenceEntries(s) {
+  return [
+    ...s.reference.items.map((item,i)=>({item,path:`reference.items.${i}`,ownerId:'',ownerName:''})),
+    ...activeCharacters(s).flatMap(c=>(c.references||[]).map((item,i)=>({item,path:`characters.${s.characters.indexOf(c)}.references.${i}`,ownerId:c.id,ownerName:c.name}))),
+  ];
+}
+export const activeReferences=s=>s.reference.enabled?referenceEntries(s).filter(({item})=>item.enabled!==false).map(({item,ownerId})=>ownerId?{...item,type:'character'}:item):[];
+export function activateCharacterReferences(s,id){
+  if(s.characters.find(c=>c.id===id)?.references?.some(r=>r.enabled!==false)){s.reference.enabled=true;s.vibe.enabled=false;}
+}
 export const assignmentFor=(s,id)=>s.assignments?.[id]||{mode:'follow',expressionId:'',prompt:'',uc:'',x:0.5,y:0.5};
 export const batchExpressions=s=>{
   const chars=activeCharacters(s);
@@ -81,7 +99,7 @@ export function prompts(s,e) {
   return {base,cast,character:cast[0]?.prompt||'',uc:joinPrompt(style?.uc,...cast.map(c=>c.uc)),characterUC:cast[0]?.uc||'',baseUC:style?.uc||'',full:joinPrompt(base,...cast.map(c=>c.prompt))};
 }
 export function validate(s, needToken=true) {
-  const errors=[],g=s.generation,m=modelOf(s),style=s.styles.find(x=>x.id===s.selectedStyle);
+  const errors=[],g=s.generation,m=modelOf(s),style=s.styles.find(x=>x.id===s.selectedStyle),refs=activeReferences(s);
   if(!['png','webp'].includes(g.format??'png'))errors.push('이미지 형식은 PNG 또는 WebP를 선택해 주세요.');
   if(!['novelai','shared'].includes(s.api.provider)) errors.push('API 제공자를 선택해 주세요.');
   if(needToken && !s.api.profiles[s.api.provider]?.token.trim()) errors.push('API 연결에서 토큰을 입력하거나 로그인해 주세요.');
@@ -101,9 +119,9 @@ export function validate(s, needToken=true) {
   if(g.seed!==''&&(!/^\d+$/.test(String(g.seed))||Number(g.seed)>4294967295)) errors.push('Seed는 0~4294967295 또는 빈칸으로 입력해 주세요.');
   if(style&&(!Number.isInteger(style.steps)||style.steps<1||style.steps>50||!Number.isFinite(style.guidance)||style.guidance<0||style.guidance>10)) errors.push('Steps는 1~50, Guidance는 0~10으로 설정해 주세요.');
   if(s.reference.enabled) {
-    if(!s.reference.items.length) errors.push('Reference 이미지를 추가해 주세요.');
-    if(MODELS.some(([id])=>id===m)&&!m.includes('4-5')&&!isV5(m)) errors.push('Precise Reference는 V4.5·V5 모델에서 지원합니다. 이전 모델은 Vibe Transfer를 사용해 주세요.');
-    if(s.vibe.enabled) errors.push('Reference와 Vibe Transfer 중 한 가지를 활성화해 주세요.');
+    if(!referenceEntries(s).length) errors.push('Reference 이미지를 추가해 주세요.');
+    if(refs.length&&MODELS.some(([id])=>id===m)&&!m.includes('4-5')&&!isV5(m)) errors.push('Precise Reference는 V4.5·V5 모델에서 지원합니다. 이전 모델은 Vibe Transfer를 사용해 주세요.');
+    if(refs.length&&s.vibe.enabled) errors.push('Reference와 Vibe Transfer 중 한 가지를 활성화해 주세요.');
   }
   if(s.vibe.enabled) {
     if(!s.vibe.items.length) errors.push('Vibe Transfer 이미지를 추가해 주세요.');
@@ -111,8 +129,9 @@ export function validate(s, needToken=true) {
     if(m==='nai-diffusion-2') errors.push('Vibe Transfer는 V3 이상 모델을 사용해 주세요.');
   }
   for(const [key,label] of [['reference','Reference'],['vibe','Vibe Transfer']]) if(s[key].enabled) {
-    if(s[key].items.length>16) errors.push(`${label} 이미지는 최대 16장입니다.`);
-    for(const item of s[key].items) {
+    const items=key==='reference'?refs:s[key].items;
+    if(items.length>16) errors.push(`${label} 이미지는 최대 16장입니다.`);
+    for(const item of items) {
       const values=key==='reference'?[item.strength,item.fidelity]:[item.strength,item.information];
       if(!values.every(n=>Number.isFinite(n)&&n>=0&&n<=1))errors.push(`${label} 수치는 0~1 사이로 입력해 주세요.`);
       if(key==='reference'&&!referenceTypes(m).some(([type])=>type===item.type))errors.push(item.type==='outfit'?'의상 (Outfit) Reference는 V5 모델에서만 사용할 수 있습니다. 모델 또는 Reference 종류를 변경해 주세요.':'Reference 종류를 선택해 주세요.');
@@ -124,7 +143,7 @@ export function validate(s, needToken=true) {
 }
 export function buildRequest(s,e,seed,prepared={}) {
   const p=prompts(s,e),m=modelOf(s),g=s.generation,st=s.styles.find(x=>x.id===s.selectedStyle);
-  const refs=s.reference.enabled?s.reference.items:[],vibes=s.vibe.enabled?s.vibe.items:[];
+  const refs=activeReferences(s),vibes=s.vibe.enabled?s.vibe.items:[];
   if(s.api.provider==='shared') {
     const body={model:m==='nai-diffusion-4-curated-preview'?'nai-diffusion-4-curated':m,prompt:modern(m)?p.base:p.full,negative_prompt:modern(m)?p.baseUC:p.uc,width:g.width,height:g.height,steps:st.steps,scale:st.guidance,sampler:g.sampler,schedule:g.schedule,seed,cfg_rescale:0,sm:false,variety:false,legacy_uc:false,uc_preset:3,quality_toggle:false,n_samples:1,model_mode:'anime',
       characters:modern(m)?p.cast.map(c=>({enabled:true,positive_prompt:c.prompt,negative_prompt:c.uc,center_x:c.x,center_y:c.y,use_custom_position:!!s.multi?.useCoords})):[],
@@ -158,6 +177,11 @@ export function parseBackup(raw) {
     if(!Array.isArray(s[k].items)||s[k].items.length>16) throw Error('백업 이미지 목록이 올바르지 않습니다.');
     for(const x of s[k].items) if(!x||typeof x.id!=='string'||typeof x.data!=='string'||typeof x.name!=='string'||typeof x.mime!=='string'||![x.strength,k==='vibe'?x.information:x.fidelity].every(n=>typeof n==='number'&&n>=0&&n<=1)) throw Error('백업 이미지 설정이 올바르지 않습니다.');
   }
+  for(const c of s.characters){
+    if(!Array.isArray(c.references)||c.references.length>16)throw Error('백업의 캐릭터 Reference 목록이 올바르지 않습니다.');
+    for(const r of c.references)if(!r||!['id','data','name','mime'].every(k=>typeof r[k]==='string')||![r.strength,r.fidelity].every(n=>Number.isFinite(n)&&n>=0&&n<=1))throw Error('백업의 캐릭터 Reference 설정이 올바르지 않습니다.');
+  }
+  for(const r of [...s.reference.items,...s.characters.flatMap(c=>c.references)])if(r.enabled!==undefined&&typeof r.enabled!=='boolean')throw Error('백업의 Reference 사용 여부가 올바르지 않습니다.');
   if(s.img2img.image && (typeof s.img2img.image.data!=='string'||typeof s.img2img.image.mime!=='string')) throw Error('백업 원본 이미지가 올바르지 않습니다.');
   if(!Array.isArray(s.selectedCharacters)||typeof s.assignments!=='object'||!s.assignments||typeof s.multi?.scene!=='string')throw Error('캐릭터 배치 설정이 올바르지 않습니다.');
   // Backups may contain an unfinished scene; validate configuration types without requiring a runnable batch.
